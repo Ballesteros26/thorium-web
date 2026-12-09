@@ -1,0 +1,66 @@
+name: Deploy to GitHub Pages  
+  
+on:  
+  push:  
+    branches: [main]  
+  workflow_dispatch:  
+  
+permissions:  
+  contents: read  
+  pages: write  
+  id-token: write  
+  
+concurrency:  
+  group: "pages"  
+  cancel-in-progress: true  
+  
+jobs:  
+  build:  
+    runs-on: ubuntu-latest  
+    steps:  
+      - uses: actions/checkout@v4  
+  
+      - uses: actions/setup-node@v4  
+        with:  
+          node-version-file: .nvmrc   # 或固定版本,例如 22  
+  
+      # package.json 有 "packageManager": "pnpm@11.1.0",  
+      # Corepack 會自動啟用對應版本(相容 lockfileVersion 9.0)  
+      - name: Enable Corepack  
+        run: corepack enable  
+  
+      - name: Setup pnpm cache  
+        uses: actions/cache@v4  
+        with:  
+          path: ~/.local/share/pnpm/store  
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}  
+          restore-keys: |  
+            ${{ runner.os }}-pnpm-  
+  
+      - name: Install dependencies  
+        run: pnpm install --frozen-lockfile  
+  
+      - name: Build  
+        run: pnpm build  
+        env:  
+          # 若部署到 <user>.github.io/<repo>/ 子路徑,需設定 basePath/assetPrefix  
+          ASSET_PREFIX: /thorium-web/  
+  
+      - name: Setup Pages  
+        uses: actions/configure-pages@v5  
+  
+      - name: Upload artifact  
+        uses: actions/upload-pages-artifact@v3  
+        with:  
+          path: ./out   # next build + output:"export" 的輸出目錄  
+  
+  deploy:  
+    needs: build  
+    runs-on: ubuntu-latest  
+    environment:  
+      name: github-pages  
+      url: ${{ steps.deployment.outputs.page_url }}  
+    steps:  
+      - name: Deploy to GitHub Pages  
+        id: deployment  
+        uses: actions/deploy-pages@v4
