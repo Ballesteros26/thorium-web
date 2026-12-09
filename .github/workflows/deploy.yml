@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
   
 on:  
   push:  
-    branches: [main]  
+    branches: [develop]   # 改成你的預設分支  
   workflow_dispatch:  
   
 permissions:  
@@ -11,7 +11,7 @@ permissions:
   id-token: write  
   
 concurrency:  
-  group: "pages"  
+  group: pages  
   cancel-in-progress: true  
   
 jobs:  
@@ -20,39 +20,24 @@ jobs:
     steps:  
       - uses: actions/checkout@v4  
   
+      # 不指定 version:自動使用 package.json 的 packageManager 欄位 (pnpm@11.1.0)  
+      - uses: pnpm/action-setup@v4  
+  
       - uses: actions/setup-node@v4  
         with:  
-          node-version-file: .nvmrc   # 或固定版本,例如 22  
+          node-version: 22  
+          cache: pnpm  
   
-      # package.json 有 "packageManager": "pnpm@11.1.0",  
-      # Corepack 會自動啟用對應版本(相容 lockfileVersion 9.0)  
-      - name: Enable Corepack  
-        run: corepack enable  
+      - run: pnpm install --frozen-lockfile  
   
-      - name: Setup pnpm cache  
-        uses: actions/cache@v4  
-        with:  
-          path: ~/.local/share/pnpm/store  
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}  
-          restore-keys: |  
-            ${{ runner.os }}-pnpm-  
-  
-      - name: Install dependencies  
-        run: pnpm install --frozen-lockfile  
-  
-      - name: Build  
-        run: pnpm build  
+      - name: Static export build  
+        run: pnpm build:static  
         env:  
-          # 若部署到 <user>.github.io/<repo>/ 子路徑,需設定 basePath/assetPrefix  
-          ASSET_PREFIX: /thorium-web/  
+          NEXT_PUBLIC_BASE_PATH: /thorium-web  
   
-      - name: Setup Pages  
-        uses: actions/configure-pages@v5  
-  
-      - name: Upload artifact  
-        uses: actions/upload-pages-artifact@v3  
+      - uses: actions/upload-pages-artifact@v3  
         with:  
-          path: ./out   # next build + output:"export" 的輸出目錄  
+          path: ./out  
   
   deploy:  
     needs: build  
@@ -61,6 +46,5 @@ jobs:
       name: github-pages  
       url: ${{ steps.deployment.outputs.page_url }}  
     steps:  
-      - name: Deploy to GitHub Pages  
-        id: deployment  
+      - id: deployment  
         uses: actions/deploy-pages@v4
